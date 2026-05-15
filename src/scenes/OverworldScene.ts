@@ -6,7 +6,7 @@ import type { BattleData, MonsterSpecies } from '../types'
 import {
   ensureTreeTexture, ensureRockTexture, ensurePlayerFrames,
   ensureTrainerTexture, ensureWaterTileTexture, seededRng,
-  ensureMonsterFrames,
+  ensureMonsterFrames, ensureGateTexture, ensureChestTexture, ensureCampfireTexture,
 } from '../utils/sprites'
 import type { CharAppearance } from '../utils/sprites'
 
@@ -66,8 +66,9 @@ const CHEST_DEFS = [
   { id: 'chest_6', col: 44, row:  3, gold: 8 },
 ]
 
-// ── Vibrant grass shades (matches pixel-art reference palette) ────────────────
-const GRASS_SHADES = [0x4a9428, 0x52a02e, 0x469024, 0x56aa30, 0x409020, 0x4e9c2c]
+// ── Vibrant grass shades (matches the sprite-overworld reference palette) ─────
+const GRASS_SHADES = [0x2f7d3f, 0x338846, 0x2b7340, 0x3a8f45, 0x2d7b38, 0x428f3f]
+const GRASS_PATCHES = [0x74b83e, 0x83c447, 0x9bd95a, 0x5a9f35]
 
 function buildMap(): TileType[][] {
   const grid: TileType[][] = Array.from({ length: MAP_ROWS }, () =>
@@ -154,7 +155,7 @@ export class OverworldScene extends Phaser.Scene {
   private startX = 0
   private startY = 0
   private trainerObjects: Array<{ container: Phaser.GameObjects.Container; x: number; y: number; def: TrainerDef }> = []
-  private chestObjects: Array<{ text: Phaser.GameObjects.Text; x: number; y: number; id: string; gold: number }> = []
+  private chestObjects: Array<{ sprite: Phaser.GameObjects.Image; x: number; y: number; id: string; gold: number }> = []
   private keyE!: Phaser.Input.Keyboard.Key
   private keyI!: Phaser.Input.Keyboard.Key
   private campHintText!: Phaser.GameObjects.Text
@@ -202,6 +203,10 @@ export class OverworldScene extends Phaser.Scene {
     ensureTreeTexture(this)
     ensureRockTexture(this)
     ensureWaterTileTexture(this)
+    ensureGateTexture(this, 'town')
+    ensureGateTexture(this, 'boss')
+    ensureChestTexture(this)
+    ensureCampfireTexture(this)
     const ch = gameState.character
     const playerAppearance: CharAppearance = {
       hatColor:    ch?.hatColor    ?? ch?.color ?? 0x2d8a3e,
@@ -282,20 +287,31 @@ export class OverworldScene extends Phaser.Scene {
             const col = GRASS_SHADES[Math.floor(rand * GRASS_SHADES.length)]
             terrain.fillStyle(col)
             terrain.fillRect(x, y, TILE, TILE)
-            // Subtle darker texture patch
-            if (rand < 0.18) {
-              terrain.fillStyle(0x3a7a18, 0.35)
-              terrain.fillRect(x + Math.floor(rng() * 22) + 4, y + Math.floor(rng() * 22) + 4, 5, 4)
+            if (rand < 0.42) {
+              const gx = x + Math.floor(rng() * 22) + 4
+              const gy = y + Math.floor(rng() * 20) + 6
+              const pcol = GRASS_PATCHES[Math.floor(rng() * GRASS_PATCHES.length)]
+              terrain.fillStyle(pcol, 0.72)
+              terrain.fillRect(gx, gy, 7, 3)
+              terrain.fillRect(gx + 2, gy - 3, 3, 3)
+              terrain.fillStyle(0x1e5d30, 0.55)
+              terrain.fillRect(gx - 2, gy + 3, 8, 2)
             }
-            // Small bright highlight
-            if (rand > 0.82) {
-              terrain.fillStyle(0x72cc38, 0.3)
-              terrain.fillRect(x + Math.floor(rng() * 24) + 3, y + Math.floor(rng() * 24) + 3, 3, 3)
+            if (rand > 0.72) {
+              const hx = x + Math.floor(rng() * 23) + 3
+              const hy = y + Math.floor(rng() * 23) + 3
+              terrain.fillStyle(0xb9ea64, 0.55)
+              terrain.fillRect(hx, hy, 3, 3)
+              terrain.fillRect(hx + 3, hy + 1, 3, 2)
             }
-            // Scattered white flower dots
-            if (rand > 0.91) {
-              terrain.fillStyle(0xffffff, 0.6)
-              terrain.fillRect(x + Math.floor(rng() * 28) + 2, y + Math.floor(rng() * 28) + 2, 2, 2)
+            if (rand > 0.86) {
+              const fx = x + Math.floor(rng() * 22) + 5
+              const fy = y + Math.floor(rng() * 20) + 6
+              terrain.fillStyle(0xf7f6d1, 0.9)
+              terrain.fillRect(fx, fy, 2, 2)
+              terrain.fillRect(fx + 5, fy + 4, 2, 2)
+              terrain.fillStyle(0xf2c74d, 0.85)
+              terrain.fillRect(fx + 2, fy + 6, 2, 2)
             }
             break
           }
@@ -307,23 +323,23 @@ export class OverworldScene extends Phaser.Scene {
           }
 
           case T.PATH: {
-            terrain.fillStyle(0x9a8060)
+            terrain.fillStyle(0x8d7b72)
             terrain.fillRect(x, y, TILE, TILE)
-            terrain.fillStyle(0xb09870, 0.5)
+            terrain.fillStyle(0xb2a39c, 0.55)
             terrain.fillRect(x + 2, y + 2, TILE - 4, TILE - 4)
             // Pebble dots
             for (let p = 0; p < 3; p++) {
-              terrain.fillStyle(0x6a5840, 0.65)
+              terrain.fillStyle(0x5c5558, 0.65)
               terrain.fillRect(x + Math.floor(rng() * 26) + 3, y + Math.floor(rng() * 26) + 3, 2, 2)
             }
             break
           }
 
           case T.CAMP: {
-            terrain.fillStyle(0x6a4820)
+            terrain.fillStyle(0x73502b)
             terrain.fillRect(x, y, TILE, TILE)
             // Plank lines
-            terrain.fillStyle(0x4a3010, 0.5)
+            terrain.fillStyle(0x402510, 0.5)
             terrain.fillRect(x, y + 8, TILE, 1)
             terrain.fillRect(x, y + 16, TILE, 1)
             terrain.fillRect(x, y + 24, TILE, 1)
@@ -356,6 +372,24 @@ export class OverworldScene extends Phaser.Scene {
         const x = c * TILE
         const y = r * TILE
         this.add.image(x, y, 'spr_water_tile').setOrigin(0).setDepth(1)
+      }
+    }
+    const waterEdges = this.add.graphics().setDepth(2)
+    for (let r = 0; r < MAP_ROWS; r++) {
+      for (let c = 0; c < MAP_COLS; c++) {
+        if (this.map[r][c] !== T.WATER) continue
+        const x = c * TILE
+        const y = r * TILE
+        const open = (rr: number, cc: number) =>
+          rr < 0 || rr >= MAP_ROWS || cc < 0 || cc >= MAP_COLS || this.map[rr][cc] !== T.WATER
+        waterEdges.fillStyle(0x103a42, 0.82)
+        if (open(r - 1, c)) waterEdges.fillRect(x, y, TILE, 3)
+        if (open(r + 1, c)) waterEdges.fillRect(x, y + TILE - 3, TILE, 3)
+        if (open(r, c - 1)) waterEdges.fillRect(x, y, 3, TILE)
+        if (open(r, c + 1)) waterEdges.fillRect(x + TILE - 3, y, 3, TILE)
+        waterEdges.fillStyle(0xd5f5ff, 0.58)
+        if (open(r - 1, c)) waterEdges.fillRect(x + 3, y + 3, TILE - 6, 2)
+        if (open(r, c - 1)) waterEdges.fillRect(x + 3, y + 3, 2, TILE - 6)
       }
     }
 
@@ -394,12 +428,12 @@ export class OverworldScene extends Phaser.Scene {
         const cx = c * TILE + TILE / 2
         const cy = r * TILE + TILE / 2
         if (type === T.TOWN_GATE) {
-          this.add.text(cx, cy, '🚪', { fontSize: '20px' }).setOrigin(0.5).setDepth(5)
+          this.add.image(cx, cy + 2, 'spr_gate_town').setOrigin(0.5).setDepth(5)
         }
         if (type === T.BOSS_GATE) {
-          const glow = this.add.circle(cx, cy, 18, 0xdd0000, 0.1).setDepth(4)
+          const glow = this.add.circle(cx, cy, 18, 0xdd0000, 0.12).setDepth(4)
           this.tweens.add({ targets: glow, alpha: 0.28, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' })
-          this.add.text(cx, cy, '🔴', { fontSize: '14px' }).setOrigin(0.5).setDepth(5)
+          this.add.image(cx, cy + 2, 'spr_gate_boss').setOrigin(0.5).setDepth(5)
         }
       }
     }
@@ -442,7 +476,7 @@ export class OverworldScene extends Phaser.Scene {
       yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
     })
 
-    this.add.text(fx, fy, '🔥', { fontSize: '22px' }).setOrigin(0.5).setDepth(6)
+    this.add.image(fx, fy + 4, 'spr_campfire').setOrigin(0.5).setDepth(6)
     this.add.text(fx, fy + 18, 'campfire', {
       fontSize: '7px', color: '#b07820', fontFamily: 'monospace',
     }).setOrigin(0.5).setDepth(6)
@@ -603,8 +637,8 @@ export class OverworldScene extends Phaser.Scene {
       if (gameState.collectedChests.includes(ch.id)) return
       const x = ch.col * TILE + TILE / 2
       const y = ch.row * TILE + TILE / 2
-      const txt = this.add.text(x, y, '📦', { fontSize: '18px' }).setOrigin(0.5).setDepth(8)
-      this.chestObjects.push({ text: txt, x, y, id: ch.id, gold: ch.gold })
+      const sprite = this.add.image(x, y + 4, 'spr_chest').setOrigin(0.5).setDepth(8)
+      this.chestObjects.push({ sprite, x, y, id: ch.id, gold: ch.gold })
     })
   }
 
@@ -615,8 +649,16 @@ export class OverworldScene extends Phaser.Scene {
       if (dx * dx + dy * dy < 28 * 28) {
         gameState.collectedChests.push(ch.id)
         gameState.inventory.coins += ch.gold
-        ch.text.setText('✨')
-        this.time.delayedCall(600, () => { if (ch.text.active) ch.text.setVisible(false) })
+        ch.sprite.setVisible(false)
+        const sparkle = this.add.graphics().setDepth(9)
+        sparkle.fillStyle(0xf8e878, 1)
+        sparkle.fillRect(ch.x - 5, ch.y - 5, 3, 3)
+        sparkle.fillRect(ch.x + 4, ch.y - 2, 2, 2)
+        sparkle.fillRect(ch.x - 1, ch.y + 4, 2, 2)
+        this.tweens.add({
+          targets: sparkle, y: sparkle.y - 16, alpha: 0,
+          duration: 600, ease: 'Cubic.easeOut', onComplete: () => sparkle.destroy(),
+        })
         this.showChestPickup(ch.gold)
       }
     }

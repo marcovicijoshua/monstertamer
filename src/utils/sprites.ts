@@ -11,6 +11,43 @@ function rect2(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, 
 function ellipse2(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, col: number, a = 1) {
   g.fillStyle(col, a); g.fillEllipse(x * 2, y * 2, w * 2, h * 2)
 }
+function hexCss(hex: number): string {
+  return `#${hex.toString(16).padStart(6, '0')}`
+}
+
+function copyAsSilhouette(source: CanvasImageSource, w: number, h: number, col: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(source, 0, 0)
+  ctx.globalCompositeOperation = 'source-in'
+  ctx.fillStyle = hexCss(col)
+  ctx.fillRect(0, 0, w, h)
+  return canvas
+}
+
+function bakeOutlinedPixelTexture(scene: Phaser.Scene, rawKey: string, finalKey: string, w: number, h: number) {
+  const src = scene.textures.get(rawKey).getSourceImage() as CanvasImageSource
+  const tex = scene.textures.createCanvas(finalKey, w, h)
+  if (!tex) return
+  const canvas = tex.getSourceImage() as HTMLCanvasElement
+  const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingEnabled = false
+
+  const outline = copyAsSilhouette(src, w, h, 0x2a1718)
+  const deep = copyAsSilhouette(src, w, h, 0x120808)
+  const outlineOffsets = [
+    [-2, 0], [2, 0], [0, -2], [0, 2],
+    [-2, -2], [2, -2], [-2, 2], [2, 2],
+  ]
+  for (const [ox, oy] of outlineOffsets) ctx.drawImage(outline, ox, oy)
+  ctx.drawImage(deep, 0, 2)
+  ctx.drawImage(src, 0, 0)
+  tex.refresh()
+  scene.textures.remove(rawKey)
+}
 
 export function darken(hex: number, amt: number): number {
   const r = Math.max(0, ((hex >> 16) & 0xff) - amt)
@@ -457,6 +494,8 @@ export function ensureMonsterFrames(scene: Phaser.Scene, species: MonsterSpecies
   for (let ph = 0; ph < 2; ph++) {
     const key = keys[ph]
     if (scene.textures.exists(key)) continue
+    const rawKey = `${key}_raw`
+    if (scene.textures.exists(rawKey)) scene.textures.remove(rawKey)
     const g = scene.make.graphics({}, false)
     if (drawFn) {
       drawFn(g, ph as 0 | 1)
@@ -466,8 +505,9 @@ export function ensureMonsterFrames(scene: Phaser.Scene, species: MonsterSpecies
       ellipse2(g, 16, 16, 20, 20, 0x3a5a2a)
       rect2(g, 12, 10, 8, 12, 0x5a8a4a)
     }
-    g.generateTexture(key, 64, 64)
+    g.generateTexture(rawKey, 64, 64)
     g.destroy()
+    bakeOutlinedPixelTexture(scene, rawKey, key, 64, 64)
   }
   return keys
 }
@@ -591,41 +631,40 @@ export function ensureTrainerTexture(scene: Phaser.Scene, trainerId: string): st
   return key
 }
 
-// ── Pine tree sprite — unchanged ──────────────────────────────────────────────
+// ── Overworld sprites ─────────────────────────────────────────────────────────
 export function ensureTreeTexture(scene: Phaser.Scene): string {
   const key = 'spr_tree'
   if (scene.textures.exists(key)) return key
   const g = scene.make.graphics({}, false)
-  g.fillStyle(0x000000, 0.2); g.fillEllipse(16, 49, 22, 6)
-  g.fillStyle(0x5a3010); g.fillRect(12, 38, 8, 12)
-  g.fillStyle(0x7a4a20, 0.55); g.fillRect(12, 38, 3, 12)
-  g.fillStyle(0x1a4210); g.fillTriangle(16, 20, 2, 40, 30, 40)
-  g.fillStyle(0x2a6820); g.fillTriangle(16, 14, 4, 32, 28, 32)
-  g.fillStyle(0x3e8e28); g.fillTriangle(16, 8, 6, 24, 26, 24)
-  g.fillStyle(0x72c034, 0.9); g.fillTriangle(16, 4, 9, 16, 23, 16)
-  g.fillStyle(0xbce838); g.fillCircle(16, 6, 4)
-  g.fillStyle(0xe0f870, 0.7); g.fillCircle(16, 5, 2)
+  g.fillStyle(0x102610, 0.32); g.fillEllipse(16, 49, 27, 7)
+  g.fillStyle(0x4a2410); g.fillRect(11, 37, 10, 13)
+  g.fillStyle(0x7a3f1c); g.fillRect(13, 37, 4, 12)
+  g.fillStyle(0x173b18); g.fillTriangle(16, 17, 1, 42, 31, 42)
+  g.fillStyle(0x245a22); g.fillTriangle(16, 11, 3, 33, 29, 33)
+  g.fillStyle(0x3b842e); g.fillTriangle(16, 6, 5, 24, 27, 24)
+  g.fillStyle(0x8ed640); g.fillTriangle(16, 1, 8, 15, 24, 15)
+  g.fillStyle(0xcdf25d, 0.95); g.fillRect(13, 3, 5, 4); g.fillRect(10, 13, 4, 3); g.fillRect(20, 20, 4, 3)
+  g.fillStyle(0x113a1b, 0.7); g.fillRect(5, 39, 8, 4); g.fillRect(19, 33, 7, 4)
   g.generateTexture(key, 32, 52)
   g.destroy()
   return key
 }
 
-// ── Rock sprite — unchanged ───────────────────────────────────────────────────
 export function ensureRockTexture(scene: Phaser.Scene): string {
   const key = 'spr_rock'
   if (scene.textures.exists(key)) return key
   const g = scene.make.graphics({}, false)
-  g.fillStyle(0x000000, 0.2); g.fillEllipse(16, 25, 26, 7)
-  g.fillStyle(0x888080); g.fillEllipse(16, 15, 28, 22)
-  g.fillStyle(0xa0989a); g.fillEllipse(13, 11, 18, 14)
-  g.fillStyle(0xb8b0b2, 0.8); g.fillEllipse(11, 8, 8, 6)
-  g.lineStyle(1, 0x605860, 0.5); g.lineBetween(20, 9, 24, 18)
+  g.fillStyle(0x102010, 0.25); g.fillEllipse(16, 26, 27, 7)
+  g.fillStyle(0x403a46); g.fillRect(5, 12, 23, 12)
+  g.fillStyle(0x6d6672); g.fillRect(4, 10, 20, 12)
+  g.fillStyle(0x8b858e); g.fillRect(8, 7, 15, 9)
+  g.fillStyle(0xb9b2bd); g.fillRect(10, 8, 6, 4)
+  g.fillStyle(0x4f4955); g.fillRect(21, 15, 5, 6); g.fillRect(7, 20, 8, 3)
   g.generateTexture(key, 32, 28)
   g.destroy()
   return key
 }
 
-// ── Water tile — unchanged ────────────────────────────────────────────────────
 export function ensureWaterTileTexture(scene: Phaser.Scene): string {
   const key = 'spr_water_tile'
   if (scene.textures.exists(key)) return key
@@ -634,18 +673,75 @@ export function ensureWaterTileTexture(scene: Phaser.Scene): string {
   if (!tex) return key
   const canvas = tex.getSourceImage() as HTMLCanvasElement
   const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#1a7ac8'; ctx.fillRect(0, 0, S, S)
-  const grad = ctx.createLinearGradient(0, 0, 0, S)
-  grad.addColorStop(0, 'rgba(80,180,240,0.35)')
-  grad.addColorStop(1, 'rgba(10,60,120,0.15)')
-  ctx.fillStyle = grad; ctx.fillRect(0, 0, S, S)
-  ctx.strokeStyle = 'rgba(140,210,255,0.38)'; ctx.lineWidth = 1
-  const cell = 10
-  for (let i = -S; i < S * 2; i += cell) {
-    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + S, S); ctx.stroke()
-    ctx.beginPath(); ctx.moveTo(i + S, 0); ctx.lineTo(i, S); ctx.stroke()
+  ctx.imageSmoothingEnabled = false
+  ctx.fillStyle = '#1598d8'; ctx.fillRect(0, 0, S, S)
+  ctx.fillStyle = '#42c7ee'
+  for (let y = -4; y < S + 8; y += 8) {
+    for (let x = -8; x < S + 8; x += 12) {
+      ctx.fillRect(x + ((y / 8) % 2) * 6, y, 8, 2)
+      ctx.fillRect(x + 2 + ((y / 8) % 2) * 6, y + 2, 4, 2)
+    }
+  }
+  ctx.fillStyle = 'rgba(7,74,142,0.38)'
+  for (let y = 5; y < S; y += 10) {
+    for (let x = 2; x < S; x += 12) ctx.fillRect(x, y, 9, 2)
   }
   tex.refresh()
+  return key
+}
+
+export function ensureGateTexture(scene: Phaser.Scene, type: 'town' | 'boss'): string {
+  const key = `spr_gate_${type}`
+  if (scene.textures.exists(key)) return key
+  const g = scene.make.graphics({}, false)
+  const boss = type === 'boss'
+  const stone = boss ? 0x34212a : 0x7b6b74
+  const dark = boss ? 0x170810 : 0x3d3540
+  const accent = boss ? 0xff3030 : 0xd9d4bc
+  g.fillStyle(0x102010, 0.25); g.fillEllipse(16, 29, 27, 6)
+  g.fillStyle(dark); g.fillRect(5, 8, 22, 21)
+  g.fillStyle(stone); g.fillRect(7, 6, 18, 20)
+  g.fillStyle(darken(stone, 24)); g.fillRect(9, 10, 14, 16)
+  g.fillStyle(0x080808); g.fillRect(11, 12, 10, 14)
+  g.fillStyle(accent); g.fillRect(9, 7, 14, 3)
+  g.fillStyle(lighten(accent, 35)); g.fillRect(12, 7, 5, 2)
+  if (boss) {
+    g.fillStyle(0xff2020); g.fillRect(14, 13, 4, 4); g.fillRect(13, 14, 6, 2)
+  }
+  g.generateTexture(key, 32, 32)
+  g.destroy()
+  return key
+}
+
+export function ensureChestTexture(scene: Phaser.Scene): string {
+  const key = 'spr_chest'
+  if (scene.textures.exists(key)) return key
+  const g = scene.make.graphics({}, false)
+  g.fillStyle(0x102010, 0.22); g.fillEllipse(16, 27, 24, 6)
+  g.fillStyle(0x35190b); g.fillRect(5, 12, 22, 14)
+  g.fillStyle(0x8a4318); g.fillRect(7, 10, 18, 14)
+  g.fillStyle(0xc87928); g.fillRect(8, 11, 16, 4)
+  g.fillStyle(0x2a1408); g.fillRect(6, 18, 20, 3)
+  g.fillStyle(0xf0c85a); g.fillRect(14, 16, 5, 6)
+  g.fillStyle(0xffef9a); g.fillRect(15, 17, 2, 2)
+  g.generateTexture(key, 32, 32)
+  g.destroy()
+  return key
+}
+
+export function ensureCampfireTexture(scene: Phaser.Scene): string {
+  const key = 'spr_campfire'
+  if (scene.textures.exists(key)) return key
+  const g = scene.make.graphics({}, false)
+  g.fillStyle(0x102010, 0.25); g.fillEllipse(16, 27, 27, 6)
+  g.fillStyle(0x4a2410); g.fillRect(7, 23, 18, 4)
+  g.fillStyle(0x7a3f18); g.fillRect(9, 21, 14, 4)
+  g.fillStyle(0x9b1d10); g.fillTriangle(9, 22, 17, 5, 17, 24)
+  g.fillStyle(0xff6622); g.fillTriangle(13, 23, 22, 7, 21, 24)
+  g.fillStyle(0xffd84a); g.fillTriangle(14, 22, 17, 11, 20, 23)
+  g.fillStyle(0xffffff, 0.65); g.fillRect(17, 13, 2, 3)
+  g.generateTexture(key, 32, 32)
+  g.destroy()
   return key
 }
 
